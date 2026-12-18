@@ -79,7 +79,7 @@
   })));
   const totalStages = stageMaps.length;
   let stageIndex = 0, stage = stageMaps[0], pendingStage = 0;
-  let unlockedStage = Math.max(2,Math.min(totalStages,Number(localStorage.getItem('iwashinDefenseUnlocked')||2)));
+  let unlockedStage = totalStages;
   let hardUnlocked=localStorage.getItem('iwashinDefenseHardUnlocked')==='1',hardMode=false,pendingHard=false;
   let slots = stage.slots.map(([x,y])=>({x,y}));
   let route = stage.route.map(([x,y])=>({x,y}));
@@ -405,11 +405,11 @@
     stageMaps.forEach((item,i)=>{
       if(item.areaIndex!==selectedArea)return;
       const unlocked=i<unlockedStage,record=stageStars[(pendingHard?'hard':'normal')+i]||0,button=document.createElement('button');button.type='button';button.className='stage-option';button.disabled=!unlocked;button.classList.toggle('selected',i===pendingStage);
-      button.innerHTML=`<b>エリア ${item.areaNumber}・STAGE ${item.localStage+1}</b><span>${unlocked?item.name:'🔒 クリアで解放'}</span><small>${unlocked?`むずかしさ ${'★'.repeat(Math.min(5,1+Math.floor(item.localStage/2)))}${pendingHard?' ＋＋':''}${record?'　ベスト '+'★'.repeat(record):''}`:'未解放'}</small>`;
+      button.innerHTML=`<b>エリア ${item.areaNumber}・STAGE ${item.localStage+1}</b><span>${unlocked?item.name:'🔒 クリアで解放'}</span><small>${unlocked?`むずかしさ ${'★'.repeat(Math.min(5,1+Math.floor(i/2)))}${pendingHard?' ＋＋':''}${record?'　ベスト '+'★'.repeat(record):''}`:'未解放'}</small>`;
       button.addEventListener('click',()=>{if(!unlocked)return;pendingStage=i;renderStageGrid()});grid.append(button);
     });
     $('#stagePlayBtn').disabled=pendingStage>=unlockedStage;$('#stagePlayBtn').textContent=pendingHard?'ハードでこのステージへ':'このステージへ';
-    note.textContent=hardUnlocked?'全64ステージクリア！ハードは敵が強く、別ルートからも攻めてくるよ。':`${unlockedStage} / 64 ステージ解放中。全64ステージをクリアするとハードが開くよ。`;
+    note.textContent='全8エリア・64ステージから選べるよ。クリア状況は★で表示されるよ。';
   }
   function openStageDialog(){pendingStage=stageIndex;pendingHard=hardMode;renderStageGrid();$('#stageDialog').showModal()}
   function enterStage(index){
