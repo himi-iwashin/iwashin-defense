@@ -6,12 +6,15 @@
   const W = 960, H = 540;
   const fishImage = new Image(); fishImage.src = '/puzzle-iwashin/iwashin-happy.webp';
   const sadImage = new Image(); sadImage.src = '/puzzle-iwashin/iwashin-cry.png';
-  const gameArt={scene:new Image(),defenders:new Image(),litter:new Image()};
+  const areaSceneFiles=['area-01-sunlit-shallows.webp','area-02-kelp-corridor.webp','area-03-rocky-reef.webp','area-04-sloping-shelf.webp','area-05-toyama-bay-midwater.webp','area-06-submarine-canyon.webp','area-07-cold-deep-layer.webp','area-08-deep-basin.webp'];
+  const gameArt={scene:new Image(),defenders:new Image(),litter:new Image(),areas:areaSceneFiles.map(()=>new Image())};
   for(const [key,file] of [['scene','underwater-scene.webp'],['defenders','defenders-atlas.webp'],['litter','litter-atlas.webp']]){
     gameArt[key].decoding='async';
     gameArt[key].onload=()=>draw();
     gameArt[key].src=new URL(file,document.baseURI).href;
   }
+  gameArt.areas.forEach((image)=>{image.decoding='async';image.onload=()=>draw()});
+  gameArt.areas.forEach((image,i)=>{image.src=new URL(areaSceneFiles[i],document.baseURI).href});
   const defenderCells={sardine:[0,0],mackerel:[1,0],tuna:[2,0],yellowtail:[0,1],jelly:[1,1],squid:[2,1],octopus:[0,2]};
   const litterCells={can:[0,0],bottle:[1,0],bag:[2,0],net:[0,1],driftwood:[1,1],glass:[2,1],tire:[0,2],oil:[1,2],boss:[2,2]};
   function gameArtReady(image){return image.complete&&image.naturalWidth>0}
@@ -34,7 +37,7 @@
     tuna:{name:'マグロ隊長',cost:100,range:190,damage:8,rate:2.35,color:'#fb6c9a',speed:'重い一撃',upgrade:90},
     yellowtail:{name:'ブリ大将',cost:85,range:172,damage:5,rate:1.7,color:'#ffad69',speed:'高火力',upgrade:75}, jelly:{name:'クラゲ先生',cost:65,range:150,damage:0,rate:.2,color:'#b89cff',speed:'近くの敵を35%遅くする',upgrade:60,support:true}, squid:{name:'イカ忍者',cost:75,range:178,damage:0,rate:4.2,color:'#74e6f1',speed:'墨で群れを55%遅くする',upgrade:70,support:true}, octopus:{name:'タコ番長',cost:90,range:164,damage:0,rate:4.8,color:'#ff8c9f',speed:'敵1体を約1秒止める',upgrade:80,support:true}
   };
-  const stageMaps = [
+  const layoutTemplates = [
     {name:'定置網の海',shape:[[125,114],[795,114],[795,430],[125,430]],slots:[[240,143],[410,143],[580,143],[750,143],[240,414],[410,414],[580,414],[750,414]],route:[[-18,240],[104,240],[188,204],[291,218],[384,278],[504,302],[620,280],[716,324],[819,300],[978,250]]},
     {name:'三角瀬の入り江',shape:[[125,270],[235,120],[690,120],[820,270],[690,425],[235,425]],slots:[[260,155],[430,145],[600,155],[735,220],[260,390],[430,405],[600,390],[735,320]],route:[[-18,180],[105,180],[205,220],[310,300],[410,235],[520,180],[645,230],[755,315],[860,340],[978,340]]},
     {name:'潮流の坂道',shape:[[135,120],[815,155],[770,430],[115,385]],slots:[[230,150],[410,160],[610,175],[760,195],[190,365],[390,380],[590,395],[750,375]],route:[[-18,330],[100,330],[205,275],[320,225],[435,270],[545,330],[650,300],[750,235],[865,205],[978,210]]},
@@ -46,6 +49,34 @@
     {name:'入り組む岩場',shape:[[125,110],[825,110],[825,220],[700,220],[700,330],[825,330],[825,435],[125,435],[125,330],[250,330],[250,220],[125,220]],slots:[[180,145],[410,145],[650,145],[765,185],[180,395],[410,395],[650,395],[765,365]],route:[[-18,270],[110,270],[205,195],[315,195],[410,270],[520,345],[630,345],[735,270],[850,270],[978,270]]},
     {name:'氷見の大定置網',shape:[[125,270],[275,105],[475,150],[665,105],[830,270],[665,435],[475,390],[275,435]],slots:[[270,145],[435,175],[650,145],[760,230],[270,395],[435,365],[650,395],[760,310]],route:[[-18,270],[105,270],[205,330],[300,280],[395,205],[490,230],[590,330],[690,350],[800,285],[978,270]]}
   ];
+  const areaData=[
+    {name:'陽光の浅瀬',background:areaSceneFiles[0],terrain:'kelp'},
+    {name:'海藻の回廊',background:areaSceneFiles[1],terrain:'kelp'},
+    {name:'岩礁の棚',background:areaSceneFiles[2],terrain:'reef'},
+    {name:'潮流の坂',background:areaSceneFiles[3],terrain:'current'},
+    {name:'富山湾の青い中層',background:areaSceneFiles[4],terrain:'current'},
+    {name:'海底峡谷',background:areaSceneFiles[5],terrain:'current'},
+    {name:'氷見沖の冷水層',background:areaSceneFiles[6],terrain:'cold'},
+    {name:'氷見沖の深海底',background:areaSceneFiles[7],terrain:'cold'}
+  ];
+  const localStageNames=['網の入口','二枚潮の曲がり','枝分かれ岩礁','うず潮棚','沈み根の通り道','海底回廊','深みの門','最深部の網'];
+  function varyPoint(point,areaIndex,localStage){
+    let [x,y]=point;
+    const sx=[.97,1.025,.95,1.04][areaIndex%4],sy=[.95,1.045,.985,1.015][Math.floor(areaIndex/2)%4];
+    x=480+(x-480)*sx;y=270+(y-270)*sy;
+    if(areaIndex&1)x=960-x;
+    if(areaIndex&2)y=540-y;
+    const phase=areaIndex*.71+localStage*.29,amp=1.5+(areaIndex%4)*1.15;
+    x+=Math.sin((y+areaIndex*43+localStage*17)/93+phase)*amp;
+    y+=Math.sin((x+areaIndex*37+localStage*23)/117-phase)*amp;
+    return [Math.max(-28,Math.min(988,x)),Math.max(-12,Math.min(552,y))];
+  }
+  const stageMaps=areaData.flatMap((area,areaIndex)=>layoutTemplates.slice(0,8).map((layout,localStage)=>({
+    name:localStageNames[localStage],areaName:area.name,areaIndex,areaNumber:areaIndex+1,localStage,background:area.background,difficulty:areaIndex*.8+localStage*.12,
+    shape:layout.shape.map(p=>varyPoint(p,areaIndex,localStage)),
+    slots:layout.slots.map(p=>varyPoint(p,areaIndex,localStage)),
+    route:layout.route.map(p=>varyPoint(p,areaIndex,localStage))
+  })));
   const totalStages = stageMaps.length;
   let stageIndex = 0, stage = stageMaps[0], pendingStage = 0;
   let unlockedStage = Math.max(2,Math.min(totalStages,Number(localStorage.getItem('iwashinDefenseUnlocked')||2)));
@@ -83,6 +114,11 @@
   function rounded(x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke()}}
   function bubble(x,y,r,a=1){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=`rgba(190,249,245,${a})`;ctx.fill();ctx.beginPath();ctx.arc(x-r*.25,y-r*.25,Math.max(1,r*.18),0,Math.PI*2);ctx.fillStyle=`rgba(255,255,255,${a*.8})`;ctx.fill()}
   function drawBg(t){
+    const areaScene=gameArt.areas[stage?.areaIndex||0];
+    if(gameArtReady(areaScene)){
+      const depth=stage?.areaIndex||0;ctx.save();ctx.filter=`brightness(${(.9-depth*.035).toFixed(3)}) saturate(${(1.02-depth*.025).toFixed(3)})`;ctx.drawImage(areaScene,0,0,W,H);ctx.restore();
+      return;
+    }
     if(gameArtReady(gameArt.scene)){
       ctx.save();ctx.filter='brightness(.84) saturate(.92)';ctx.drawImage(gameArt.scene,0,0,W,H);ctx.restore();
       return;
@@ -298,7 +334,7 @@
     $('#fishCards').querySelectorAll('.fish-card').forEach(c=>{const d=kindData[c.dataset.kind];c.classList.toggle('selected',c.dataset.kind===selectedKind);c.setAttribute('aria-pressed',String(c.dataset.kind===selectedKind));c.classList.toggle('unaffordable',pearls<d.cost)});
     $('#waveBtn').disabled=waveLive||wave>=5;
     $('#waveBtn').innerHTML=!started?'じゅんび開始 <span>▶</span>':waveLive?'ぼうえい中 <span>●</span>':`つぎの波まで ${Math.max(0,Math.ceil(waveStartTimer))}秒 <span>▶</span>`;
-    $('#stageLabel').innerHTML=`STAGE ${String(stageIndex+1).padStart(2,'0')} ${hardMode?'<em>HARD</em>':''} <b>${stage.name}</b>`;
+    $('#stageLabel').innerHTML=`AREA ${String(stage.areaNumber).padStart(2,'0')}・STAGE ${stage.localStage+1} ${hardMode?'<em>HARD</em>':''} <b>${stage.areaName}・${stage.name}</b>`;
     const phase=$('#phaseText'),pill=phase.parentElement;
     pill.classList.toggle('live',waveLive);pill.classList.toggle('alert',hp<=2);
     phase.textContent=waveLive?'ぼうえい中':waveDone?(wave>=5?'クリア！':'じゅんびOK'):started?'じゅんび中':'たいき中';
@@ -311,8 +347,8 @@
   const branchNames={sardine:['れんぞく型','つらぬき型'],mackerel:['ひろがり型','連射型'],tuna:['大物くだき型','高速型'],yellowtail:['網破り型','高速型']};
   const waveTrash=[['空き缶・ペットボトル'],['空き瓶・プラスチックごみ'],['漁網・流木・ガラス'],['タイヤ・油ごみ・漁網'],['大型ごみ・中ボス']];
   function nextTrash(){const i=Math.min(4,wave);return 'つぎの波：'+waveTrash[i][0]+(i===4?'　★中ボス！':'')}
-  function setupTerrain(i){stage.gimmick={type:i%2?'current':'kelp',x:230+(i*97)%500,y:145+(i*61)%245,r:64+(i%3)*9}}
-  function drawTerrain(){const g=stage.gimmick;if(!g)return;ctx.save();ctx.beginPath();ctx.arc(g.x,g.y,g.r,0,Math.PI*2);ctx.fillStyle=g.type==='current'?'#63dfff20':'#59e3a520';ctx.fill();ctx.setLineDash([8,7]);ctx.lineWidth=3;ctx.strokeStyle=g.type==='current'?'#71e7ff99':'#7bf0b899';ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#effff2';ctx.font='900 11px sans-serif';ctx.textAlign='center';ctx.fillText(g.type==='current'?'潮流：ごみが速くなる':'海藻：ごみが遅くなる',g.x,g.y-g.r-8);ctx.restore()}
+  function setupTerrain(i){const area=areaData[stage.areaIndex||0],type=area.terrain==='current'?'current':area.terrain==='cold'?'cold':area.terrain==='reef'?'reef':stage.localStage%2?'current':'kelp';stage.gimmick={type,x:230+(i*97)%500,y:145+(i*61)%245,r:64+(stage.localStage%3)*9}}
+  function drawTerrain(){const g=stage.gimmick;if(!g)return;ctx.save();ctx.beginPath();ctx.arc(g.x,g.y,g.r,0,Math.PI*2);ctx.fillStyle=g.type==='current'?'#63dfff20':g.type==='cold'?'#b5dfff20':g.type==='reef'?'#e3a6ff20':'#59e3a520';ctx.fill();ctx.setLineDash([8,7]);ctx.lineWidth=3;ctx.strokeStyle=g.type==='current'?'#71e7ff99':g.type==='cold'?'#d7eeff99':g.type==='reef'?'#e7c3ff99':'#7bf0b899';ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#effff2';ctx.font='900 11px sans-serif';ctx.textAlign='center';ctx.fillText(g.type==='current'?'潮流：ごみが速くなる':g.type==='cold'?'冷水：ごみがゆっくり':g.type==='reef'?'岩礁：網を守る配置が重要':'海藻：ごみが遅くなる',g.x,g.y-g.r-8);ctx.restore()}
   function chooseEvolution(path){if(!activeTower||activeTower.evolution)return;activeTower.evolution=path;toast(path==='power'?'パワー型！攻撃力アップ・攻撃間隔長め':'連射型！攻撃間隔短縮・攻撃力ひかえめ');$('#towerDialog').close();activeTower=null}
   $('#evolutionPathA')?.addEventListener('click',()=>chooseEvolution('power'));$('#evolutionPathB')?.addEventListener('click',()=>chooseEvolution('swift'));
   function makeHardRoute(base,index){
@@ -326,7 +362,7 @@
     stageIndex=Math.max(0,Math.min(totalStages-1,index));stage=stageMaps[stageIndex];setupTerrain(stageIndex);
     slots=stage.slots.map(([x,y])=>({x,y}));route=stage.route.map(([x,y])=>({x,y}));routes=hardMode?[route,makeHardRoute(stage.route,stageIndex)]:[route];netShape=stage.shape.map(([x,y])=>({x,y}));
   }
-  function unlockSeaLore(index){if(!seaLoreUnlocked.includes(index)){seaLoreUnlocked.push(index);localStorage.setItem('iwashinDefenseSeaLore',JSON.stringify(seaLoreUnlocked))}}
+  function unlockSeaLore(index){if(index>=seaStories.length)return;if(!seaLoreUnlocked.includes(index)){seaLoreUnlocked.push(index);localStorage.setItem('iwashinDefenseSeaLore',JSON.stringify(seaLoreUnlocked))}}
   function openSeaLore(focusIndex=stageIndex){
     let d=$('#seaLoreDialog');
     if(!d){d=document.createElement('dialog');d.id='seaLoreDialog';d.className='help-dialog';d.style.cssText='width:min(940px,94vw);max-height:90vh;overflow:auto;padding:24px;border-radius:24px;background:#0c3549;color:#ecfff8;border:2px solid #57a8b0;box-shadow:0 20px 80px #00131dcc;';
@@ -355,20 +391,31 @@
     modeBar.innerHTML='';
     let loreButton=$('#seaLoreButton');if(!loreButton){loreButton=document.createElement('button');loreButton.id='seaLoreButton';loreButton.type='button';loreButton.style.cssText='width:100%;min-height:44px;margin:-4px 0 14px;border:1px solid #397a89;border-radius:13px;background:#123e51;color:#d9fff5;font-weight:900';loreButton.addEventListener('click',()=>openSeaLore())}modeBar.after(loreButton);loreButton.textContent=`氷見の海図鑑 ${seaLoreUnlocked.length}/10　旅スタンプ ${seaVisitStamps.length}/10`;
     [['ノーマル',false],['ハード'+(hardUnlocked?'':' 🔒'),true]].forEach(([label,isHard])=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=isHard&&!hardUnlocked;b.setAttribute('aria-pressed',String(pendingHard===isHard));b.style.cssText=`flex:1;min-height:48px;border-radius:14px;border:1px solid ${pendingHard===isHard?'#7de6d6':'#31536a'};background:${pendingHard===isHard?'linear-gradient(120deg,#75dfd0,#53c5d5)':'#0b2e40'};color:${pendingHard===isHard?'#073446':'#d7edf0'};font-weight:900;opacity:${b.disabled ? .62 : 1};`;b.addEventListener('click',()=>{if(isHard&&!hardUnlocked)return;pendingHard=isHard;renderStageGrid()});modeBar.append(b)});
+    let areaGrid=$('#stageAreaGrid');
+    if(!areaGrid){areaGrid=document.createElement('div');areaGrid.id='stageAreaGrid';areaGrid.style.cssText='display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:10px 0 12px';loreButton.after(areaGrid)}
+    areaGrid.replaceChildren();
+    areaData.forEach((area,areaIndex)=>{
+      const first=areaIndex*8,open=first<unlockedStage,b=document.createElement('button');b.type='button';b.disabled=!open;b.setAttribute('aria-pressed',String(Math.floor(pendingStage/8)===areaIndex));
+      b.textContent=`エリア${areaIndex+1} ${area.name}`;
+      b.style.cssText=`min-height:46px;padding:6px;border:1px solid ${Math.floor(pendingStage/8)===areaIndex?'#ffe08a':'#6cbbc0'};border-radius:11px;background:linear-gradient(0deg,#062b3ad9,#062b3a55),url("${new URL(area.background,document.baseURI).href}") center/cover;color:#f4fff7;font-size:10px;font-weight:900;line-height:1.25;text-shadow:0 1px 4px #00131e;opacity:${open?1:.52};`;
+      b.addEventListener('click',()=>{if(!open)return;const firstStage=areaIndex*8,lastOpen=Math.min(firstStage+7,unlockedStage-1);pendingStage=Math.max(firstStage,Math.min(pendingStage,lastOpen));renderStageGrid()});areaGrid.append(b)
+    });
     const grid=$('#stageGrid');grid.innerHTML='';
+    const selectedArea=Math.floor(pendingStage/8);
     stageMaps.forEach((item,i)=>{
+      if(item.areaIndex!==selectedArea)return;
       const unlocked=i<unlockedStage,record=stageStars[(pendingHard?'hard':'normal')+i]||0,button=document.createElement('button');button.type='button';button.className='stage-option';button.disabled=!unlocked;button.classList.toggle('selected',i===pendingStage);
-      button.innerHTML=`<b>STAGE ${String(i+1).padStart(2,'0')}</b><span>${unlocked?item.name:'🔒 クリアで解放'}</span><small>${unlocked?`むずかしさ ${'★'.repeat(Math.min(5,1+Math.floor(i/2)))}${pendingHard?' ＋＋':''}${record?'　ベスト '+'★'.repeat(record):''}`:'未解放'}</small>`;
+      button.innerHTML=`<b>エリア ${item.areaNumber}・STAGE ${item.localStage+1}</b><span>${unlocked?item.name:'🔒 クリアで解放'}</span><small>${unlocked?`むずかしさ ${'★'.repeat(Math.min(5,1+Math.floor(item.localStage/2)))}${pendingHard?' ＋＋':''}${record?'　ベスト '+'★'.repeat(record):''}`:'未解放'}</small>`;
       button.addEventListener('click',()=>{if(!unlocked)return;pendingStage=i;renderStageGrid()});grid.append(button);
     });
     $('#stagePlayBtn').disabled=pendingStage>=unlockedStage;$('#stagePlayBtn').textContent=pendingHard?'ハードでこのステージへ':'このステージへ';
-    note.textContent=hardUnlocked?'全10ステージクリア！ハードは敵が強く、別ルートからも攻めてくるよ。':`${unlockedStage}ステージまで解放中。全10ステージをクリアするとハードが開くよ。`;
+    note.textContent=hardUnlocked?'全64ステージクリア！ハードは敵が強く、別ルートからも攻めてくるよ。':`${unlockedStage} / 64 ステージ解放中。全64ステージをクリアするとハードが開くよ。`;
   }
   function openStageDialog(){pendingStage=stageIndex;pendingHard=hardMode;renderStageGrid();$('#stageDialog').showModal()}
   function enterStage(index){
     setStage(index);started=true;paused=false;wave=0;hp=5+netLevel*2;score=0;leakCount=0;waveChoiceTaken=false;waveAttackBoost=1;waveAttackAt=-1;nextWaveSlowAt=-1;enemies=[];towers=[];shots=[];particles=[];bonusCoins=[];spawnLeft=0;spawnTimer=0;waveLive=false;waveDone=false;waveStartTimer=8;specialReady=true;specialTimer=0;auraEnergy=100;auraActive=false;selectedKind='sardine';player.x=88;player.y=345;
-    $('#startScreen').classList.add('hidden');$('#resultScreen').classList.add('hidden');$('#missionText').textContent=`STAGE ${stageIndex+1}${hardMode?' HARD':''}：${stage.name}を5回のごみの波から守ろう`;
-    updateHUD();draw();toast(`STAGE ${stageIndex+1}「${stage.name}」へ！`)
+    $('#startScreen').classList.add('hidden');$('#resultScreen').classList.add('hidden');$('#missionText').textContent=`エリア${stage.areaNumber}・ステージ${stage.localStage+1}${hardMode?' HARD':''}：${stage.areaName}を5回のごみの波から守ろう`;
+    updateHUD();draw();toast(`エリア${stage.areaNumber}・ステージ${stage.localStage+1}「${stage.name}」へ！`)
   }
   function returnToTitle(){
     hardMode=false;pendingHard=false;setStage(0);started=false;paused=false;wave=0;hp=5;pearls=120;weaponLevel=0;netLevel=0;score=0;enemies=[];towers=[];shots=[];particles=[];bonusCoins=[];spawnLeft=0;waveLive=false;waveDone=false;specialReady=true;specialTimer=0;auraEnergy=100;auraActive=false;player.x=88;player.y=345;
@@ -382,7 +429,7 @@
     if(!started){openStageDialog();return}
     if(waveLive||wave>=5)return;
     if(wave>0&&!waveChoiceTaken)chooseWaveCard(0);const choiceDialog=$('#waveChoiceDialog');if(choiceDialog?.open)choiceDialog.close();
-    waveStartTimer=0;wave++;waveLive=true;waveDone=false;spawnLeft=Math.ceil((6+wave*2+stageIndex)*(hardMode?1.38:1));spawnTimer=.15;if(wave===5){newEnemy(true);if(hardMode)newEnemy(true)}$('#missionText').textContent=`STAGE ${stageIndex+1}${hardMode?' HARD':''}・ウェーブ ${wave}：${hardMode?'二つのルートから':'あと'} ${hardMode?'ごみがせまる！':`あと ${spawnLeft}このごみに注意！`}`;updateHUD();toast(hardMode?`ハード波 ${wave}！複数ルートを警戒！`:`ウェーブ ${wave} がきたよ！`);sfx(540,.16)
+    waveStartTimer=0;wave++;waveLive=true;waveDone=false;spawnLeft=Math.ceil((6+wave*2+stage.difficulty*1.5)*(hardMode?1.38:1));spawnTimer=.15;if(wave===5){newEnemy(true);if(hardMode)newEnemy(true)}$('#missionText').textContent=`STAGE ${stageIndex+1}${hardMode?' HARD':''}・ウェーブ ${wave}：${hardMode?'二つのルートから':'あと'} ${hardMode?'ごみがせまる！':`あと ${spawnLeft}このごみに注意！`}`;updateHUD();toast(hardMode?`ハード波 ${wave}！複数ルートを警戒！`:`ウェーブ ${wave} がきたよ！`);sfx(540,.16)
   }
   function enterPreparation(){
     if(started)return;
@@ -396,9 +443,9 @@
   }
   function newEnemy(isBoss=false){
     const types=['can','bottle','bag'];if(hardMode||stageIndex>=1)types.push('net');if(hardMode||stageIndex>=2)types.push('driftwood');if(hardMode||stageIndex>=4)types.push('glass');if(hardMode||stageIndex>=6)types.push('tire');if(hardMode||stageIndex>=8)types.push('oil');const kind=isBoss?'boss':types[Math.floor(Math.random()*types.length)];
-    const baseHp=kind==='boss'?46+stageIndex*13:kind==='oil'?7+wave*1.1:kind==='tire'?6+wave*.8:kind==='glass'?4+wave*.65:kind==='driftwood'?4+wave:kind==='net'?3+wave*.5:kind==='bottle'?2+wave*.4:1.5+wave*.3;const hpv=baseHp*(1+stageIndex*.105)*(hardMode?1.85:1);
+    const baseHp=kind==='boss'?46+stage.difficulty*15:kind==='oil'?7+wave*1.1:kind==='tire'?6+wave*.8:kind==='glass'?4+wave*.65:kind==='driftwood'?4+wave:kind==='net'?3+wave*.5:kind==='bottle'?2+wave*.4:1.5+wave*.3;const hpv=baseHp*(1+stage.difficulty*.045)*(hardMode?1.85:1);
     const routeIndex=hardMode?Math.floor(Math.random()*routes.length):0,path=routes[routeIndex]||route;
-    enemies.push({kind,x:path[0].x,y:path[0].y,p:0,routeIndex,hp:hpv,maxHp:hpv,speed:(isBoss?22+stageIndex*1.3:((kind==='bag'?45:kind==='net'?35:kind==='driftwood'?29:kind==='tire'?27:kind==='oil'?24:kind==='glass'?37:38)+wave*2)*(1+stageIndex*.025))*(hardMode?1.16:1),wobble:Math.random()*6,hit:0,slowTimer:wave===nextWaveSlowAt?6:0,slowFactor:wave===nextWaveSlowAt ? .62 : 1,freezeTimer:0,shell:kind==='bottle',windupTimer:0,windupDone:false});if(!isBoss&&bonusCoins.length<2&&Math.random()<.14)bonusCoins.push({p:0,routeIndex,life:25,value:20+Math.floor(Math.random()*21),phase:Math.random()*6})
+    enemies.push({kind,x:path[0].x,y:path[0].y,p:0,routeIndex,hp:hpv,maxHp:hpv,speed:(isBoss?22+stage.difficulty*2.5:((kind==='bag'?45:kind==='net'?35:kind==='driftwood'?29:kind==='tire'?27:kind==='oil'?24:kind==='glass'?37:38)+wave*2)*(1+stage.difficulty*.018))*(hardMode?1.16:1),wobble:Math.random()*6,hit:0,slowTimer:wave===nextWaveSlowAt?6:0,slowFactor:wave===nextWaveSlowAt ? .62 : 1,freezeTimer:0,shell:kind==='bottle',windupTimer:0,windupDone:false});if(!isBoss&&bonusCoins.length<2&&Math.random()<.14)bonusCoins.push({p:0,routeIndex,life:25,value:20+Math.floor(Math.random()*21),phase:Math.random()*6})
   }
   function addPop(x,y,color,n=7){for(let i=0;i<n;i++)particles.push({x,y,vx:(Math.random()-.5)*140,vy:(Math.random()-.7)*110,r:2+Math.random()*4,life:.5+Math.random()*.35,color})}
   function attackSpecial(){
@@ -417,8 +464,8 @@
   function endGame(win){
     waveLive=false;waveDone=false;paused=true;auraActive=false;
     $('#resultFish').src=win?fishImage.src:(sadImage.complete&&sadImage.naturalWidth?sadImage.src:fishImage.src);
-    const clearStars=win?(hp/(5+netLevel*2)>=.8&&leakCount===0?3:hp/(5+netLevel*2)>=.45&&leakCount<=2?2:1):0;if(win){unlockedStage=Math.max(unlockedStage,Math.min(totalStages,stageIndex+2));localStorage.setItem('iwashinDefenseUnlocked',String(unlockedStage));unlockSeaLore(stageIndex);const key=(hardMode?'hard':'normal')+stageIndex;stageStars[key]=Math.max(stageStars[key]||0,clearStars);localStorage.setItem('iwashinDefenseStars',JSON.stringify(stageStars));if(!hardMode&&stageIndex===totalStages-1){hardUnlocked=true;localStorage.setItem('iwashinDefenseHardUnlocked','1')}pearls+=40+stageIndex*10}
-    let starBadge=$('#resultStars');if(!starBadge){starBadge=document.createElement('p');starBadge.id='resultStars';starBadge.style.cssText='margin:6px 0 10px;color:#ffd978;font-size:22px;font-weight:1000;letter-spacing:.12em';$('#resultTitle').after(starBadge)}starBadge.textContent=win?`評価　${'★'.repeat(clearStars)}${'☆'.repeat(3-clearStars)}`:'';let loreResult=$('#resultLoreBtn');if(!loreResult){loreResult=document.createElement('button');loreResult.id='resultLoreBtn';loreResult.type='button';loreResult.className='result-secondary';loreResult.addEventListener('click',()=>openSeaLore(stageIndex));$('.result-actions').prepend(loreResult)}loreResult.hidden=!win;loreResult.textContent='氷見の海メモを読む　🐟';$('#resultEyebrow').textContent=win?`STAGE ${stageIndex+1} ${hardMode?'HARD ':''}CLEAR!`:'TRY AGAIN';$('#resultTitle').textContent=win?(stageIndex===totalStages-1?(hardMode?'ハード全10ステージ制覇！':hardUnlocked?'ハードモード解放！':'全10ステージ制覇！'):'あみをまもった！'):'あみがやぶれちゃった…';$('#resultText').textContent=win?`「${stage.name}」${hardMode?'ハードで':''}クリア！ ごみ ${score/10}こをかたづけたよ。氷見の海メモを1つ発見！ ${!hardMode&&stageIndex===totalStages-1?'ハードモードが解放されたよ！':'ボーナス ✦ '+(40+stageIndex*10)}`:'魚のなかまたちと もう一度チャレンジしよう。';
+    const clearStars=win?(hp/(5+netLevel*2)>=.8&&leakCount===0?3:hp/(5+netLevel*2)>=.45&&leakCount<=2?2:1):0;if(win){unlockedStage=Math.max(unlockedStage,Math.min(totalStages,stageIndex+2));localStorage.setItem('iwashinDefenseUnlocked',String(unlockedStage));unlockSeaLore(stageIndex);const key=(hardMode?'hard':'normal')+stageIndex;stageStars[key]=Math.max(stageStars[key]||0,clearStars);localStorage.setItem('iwashinDefenseStars',JSON.stringify(stageStars));if(!hardMode&&stageIndex===totalStages-1){hardUnlocked=true;localStorage.setItem('iwashinDefenseHardUnlocked','1')}pearls+=40+stageIndex*5}
+    let starBadge=$('#resultStars');if(!starBadge){starBadge=document.createElement('p');starBadge.id='resultStars';starBadge.style.cssText='margin:6px 0 10px;color:#ffd978;font-size:22px;font-weight:1000;letter-spacing:.12em';$('#resultTitle').after(starBadge)}starBadge.textContent=win?`評価　${'★'.repeat(clearStars)}${'☆'.repeat(3-clearStars)}`:'';let loreResult=$('#resultLoreBtn');if(!loreResult){loreResult=document.createElement('button');loreResult.id='resultLoreBtn';loreResult.type='button';loreResult.className='result-secondary';loreResult.addEventListener('click',()=>openSeaLore(stageIndex));$('.result-actions').prepend(loreResult)}loreResult.hidden=!win;loreResult.textContent='氷見の海メモを読む　🐟';$('#resultEyebrow').textContent=win?`STAGE ${stageIndex+1} ${hardMode?'HARD ':''}CLEAR!`:'TRY AGAIN';$('#resultTitle').textContent=win?(stageIndex===totalStages-1?(hardMode?'ハード全64ステージ制覇！':hardUnlocked?'ハードモード解放！':'全64ステージ制覇！'):'あみをまもった！'):'あみがやぶれちゃった…';$('#resultText').textContent=win?`「${stage.name}」${hardMode?'ハードで':''}クリア！ ごみ ${score/10}こをかたづけたよ。${stageIndex<seaStories.length?'氷見の海メモを1つ発見！':stage.areaName+'を守ったよ！'} ${!hardMode&&stageIndex===totalStages-1?'ハードモードが解放されたよ！':'ボーナス ✦ '+(40+stageIndex*5)}`:'魚のなかまたちと もう一度チャレンジしよう。';
     $('#nextStageBtn').hidden=!win||stageIndex>=totalStages-1;$('#retryBtn').hidden=false;$('#stageSelectResultBtn').hidden=false;$('#homeBtn').hidden=false;
     const result=$('#resultScreen');result.classList.remove('win','fail');result.classList.add(win?'win':'fail');result.classList.remove('hidden');
   }
