@@ -78,8 +78,10 @@
     const unlockedThreats=(threatLevel>=1.5?1:0)+(threatLevel>=3?1:0)+(threatLevel>=5?1:0)+(threatLevel>=7?1:0)+(threatLevel>=9?1:0)+(threatLevel>=11?1:0);
     const routeRisk=Math.min(.2,routeLength/8000),netRisk=layout.shape.length>=11?.2:layout.shape.length>=9?.14:layout.shape.length>=7?.08:0;
     const risk=area.risk+localStage*.085+routeRisk+netRisk+unlockedThreats*.105;
-    const stars=risk<.55?1:risk<.95?2:risk<1.35?3:risk<1.8?4:5;
-    return {name:localStageNames[localStage],areaName:area.name,areaIndex,areaNumber:areaIndex+1,localStage,background:area.background,terrain:area.terrain,risk,stars,difficulty:Math.max(0,stars-1)*1.25+area.risk+localStage*.07,threatLevel,
+    const measuredRisk=areaIndex*.22+localStage*.13+unlockedThreats*.10+area.risk*.2+routeRisk*.5+netRisk*.4+[0,0,.05,.12,.12,.16,.08,.08][areaIndex];
+    const calculatedStars=measuredRisk<.45?1:measuredRisk<.85?2:measuredRisk<1.55?3:measuredRisk<2.7?4:5;
+    const stars=Math.max([1,2,3,3,3,4,4,4][areaIndex],calculatedStars);
+    return {name:localStageNames[localStage],areaName:area.name,areaIndex,areaNumber:areaIndex+1,localStage,background:area.background,terrain:area.terrain,risk,stars,difficulty:measuredRisk*1.35,threatLevel,
       shape:layout.shape.map(p=>varyPoint(p,areaIndex,localStage)),
       slots:layout.slots.map(p=>varyPoint(p,areaIndex,localStage)),
       route:layout.route.map(p=>varyPoint(p,areaIndex,localStage))};
