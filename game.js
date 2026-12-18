@@ -50,14 +50,14 @@
     {name:'氷見の大定置網',shape:[[125,270],[275,105],[475,150],[665,105],[830,270],[665,435],[475,390],[275,435]],slots:[[270,145],[435,175],[650,145],[760,230],[270,395],[435,365],[650,395],[760,310]],route:[[-18,270],[105,270],[205,330],[300,280],[395,205],[490,230],[590,330],[690,350],[800,285],[978,270]]}
   ];
   const areaData=[
-    {name:'陽光の浅瀬',background:areaSceneFiles[0],terrain:'kelp'},
-    {name:'海藻の回廊',background:areaSceneFiles[1],terrain:'kelp'},
-    {name:'岩礁の棚',background:areaSceneFiles[2],terrain:'reef'},
-    {name:'潮流の坂',background:areaSceneFiles[3],terrain:'current'},
-    {name:'富山湾の青い中層',background:areaSceneFiles[4],terrain:'current'},
-    {name:'海底峡谷',background:areaSceneFiles[5],terrain:'current'},
-    {name:'氷見沖の冷水層',background:areaSceneFiles[6],terrain:'cold'},
-    {name:'氷見沖の深海底',background:areaSceneFiles[7],terrain:'cold'}
+    {name:'陽光の浅瀬',background:areaSceneFiles[0],terrain:'kelp',risk:0.02,memo:'水面に近い海では光が届き、海藻のあいだに小さな生きものが身をかくす。'},
+    {name:'海藻の回廊',background:areaSceneFiles[1],terrain:'kelp',risk:0.12,memo:'海藻のしげみは、魚が休んだり、えさを探したりする場所になる。'},
+    {name:'岩礁の棚',background:areaSceneFiles[2],terrain:'reef',risk:0.24,memo:'岩のすきまには、流れをさける場所や、かくれ場所ができる。'},
+    {name:'潮流の坂',background:areaSceneFiles[3],terrain:'current',risk:0.34,memo:'海底の坂や潮の向きによって、ごみや魚の進む道は変わっていく。'},
+    {name:'富山湾の青い中層',background:areaSceneFiles[4],terrain:'current',risk:0.46,memo:'海の中ほどでは、光や水温が場所によって少しずつ変わる。'},
+    {name:'海底峡谷',background:areaSceneFiles[5],terrain:'current',risk:0.58,memo:'深い谷のような海底では、流れが集まり、進む道を見きわめるのが大切。'},
+    {name:'氷見沖の冷水層',background:areaSceneFiles[6],terrain:'cold',risk:0.70,memo:'深い海には冷たい水の層があり、浅い場所とはちがう環境が広がる。'},
+    {name:'氷見沖の深海底',background:areaSceneFiles[7],terrain:'cold',risk:0.82,memo:'光の少ない深海にも、それぞれの環境に合った生きものがくらしている。'}
   ];
   const localStageNames=['網の入口','二枚潮の曲がり','枝分かれ岩礁','うず潮棚','沈み根の通り道','海底回廊','深みの門','最深部の網'];
   function varyPoint(point,areaIndex,localStage){
@@ -71,12 +71,19 @@
     y+=Math.sin((x+areaIndex*37+localStage*23)/117-phase)*amp;
     return [Math.max(-28,Math.min(988,x)),Math.max(-12,Math.min(552,y))];
   }
-  const stageMaps=areaData.flatMap((area,areaIndex)=>layoutTemplates.slice(0,8).map((layout,localStage)=>({
-    name:localStageNames[localStage],areaName:area.name,areaIndex,areaNumber:areaIndex+1,localStage,background:area.background,difficulty:areaIndex*.8+localStage*.12,
-    shape:layout.shape.map(p=>varyPoint(p,areaIndex,localStage)),
-    slots:layout.slots.map(p=>varyPoint(p,areaIndex,localStage)),
-    route:layout.route.map(p=>varyPoint(p,areaIndex,localStage))
-  })));
+  const stageMaps=areaData.flatMap((area,areaIndex)=>layoutTemplates.slice(0,8).map((_,localStage)=>{
+    const layout=layoutTemplates[(localStage+areaIndex*3)%layoutTemplates.length];
+    const routeLength=layout.route.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p[0]-layout.route[i][0],p[1]-layout.route[i][1]),0);
+    const threatLevel=areaIndex*.85+localStage;
+    const unlockedThreats=(threatLevel>=1.5?1:0)+(threatLevel>=3?1:0)+(threatLevel>=5?1:0)+(threatLevel>=7?1:0)+(threatLevel>=9?1:0)+(threatLevel>=11?1:0);
+    const routeRisk=Math.min(.2,routeLength/8000),netRisk=layout.shape.length>=11?.2:layout.shape.length>=9?.14:layout.shape.length>=7?.08:0;
+    const risk=area.risk+localStage*.085+routeRisk+netRisk+unlockedThreats*.105;
+    const stars=risk<.55?1:risk<.95?2:risk<1.35?3:risk<1.8?4:5;
+    return {name:localStageNames[localStage],areaName:area.name,areaIndex,areaNumber:areaIndex+1,localStage,background:area.background,terrain:area.terrain,risk,stars,difficulty:Math.max(0,stars-1)*1.25+area.risk+localStage*.07,threatLevel,
+      shape:layout.shape.map(p=>varyPoint(p,areaIndex,localStage)),
+      slots:layout.slots.map(p=>varyPoint(p,areaIndex,localStage)),
+      route:layout.route.map(p=>varyPoint(p,areaIndex,localStage))};
+  }));
   const totalStages = stageMaps.length;
   let stageIndex = 0, stage = stageMaps[0], pendingStage = 0;
   let unlockedStage = totalStages;
@@ -90,18 +97,17 @@
   let leakCount=0,waveAttackBoost=1,waveAttackAt=-1,nextWaveSlowAt=-1,waveChoiceTaken=false;
   let seaLoreUnlocked=loadSavedList('iwashinDefenseSeaLore'),seaVisitStamps=loadSavedList('iwashinDefenseSeaStamps');
   let stageStars=(()=>{try{return JSON.parse(localStorage.getItem('iwashinDefenseStars')||'{}')}catch{return {}}})();
-  const seaStories=[
-    {title:'氷見は魚のまち',fact:'氷見漁港には150種をこえる多様な魚が水揚げされるよ。初夏のマグロ、冬の寒ブリ、氷見いわしも有名。',visit:'漁港の近くで、季節の魚や海の景色を探してみよう。',url:'https://www.city.himi.toyama.jp/gyosei/soshiki/hishokoho/2/5/1539.html'},
-    {title:'越中式定置網',fact:'氷見発祥の「越中式定置網」は、400年以上の歴史をもつ伝統の漁法だよ。',visit:'氷見市漁業文化交流センターで網の仕組みを見てみよう。',url:'https://www.city.himi.toyama.jp/gyosei/kurashi/joge/1/2321.html'},
-    {title:'海の底のひみつ',fact:'氷見沖は300メートルより深い場所があり、その深い海には一年を通じて水温1〜2℃の日本海固有水があるよ。',visit:'海と山が近い氷見ならではの地形を、海岸から想像してみよう。',url:'https://www.city.himi.toyama.jp/gyosei/soshiki/norinchikusan/6/1/2176.html'},
-    {title:'網が支える漁業',fact:'氷見には今も多くの定置網があり、氷見市の案内では県内漁獲量の3分の1以上を水揚げしていると紹介されているよ。',visit:'魚が港に届くまでを、漁業文化交流センターの展示でたどろう。',url:'https://www.city.himi.toyama.jp/gyosei/soshiki/norinchikusan/6/1/2176.html'},
-    {title:'網の歴史をたどる',fact:'氷見市立博物館では、中世末期にさかのぼるとされる台網の歴史や、漁に使われた道具を紹介しているよ。',visit:'氷見市立博物館で、昔の漁の道具や網の模型を見てみよう。',url:'https://www.city.himi.toyama.jp/section/museum/jousetu.html'},
-    {title:'海を大切にする漁法',fact:'氷見の定置網漁業は、魚をとりつくさず資源を持続的に使う漁法として紹介されているよ。',visit:'網の仕組みを知ると、海を守る工夫も見えてくるよ。',url:'https://www.city.himi.toyama.jp/gyosei/soshiki/norinchikusan/6/1/1820.html'},
-    {title:'魚とまちの行事',fact:'氷見には、魚を大切にしてきた漁村の文化や、えびす講・起舟などの行事が受けつがれているよ。',visit:'まち歩きで、氷見の漁業や海にまつわる文化を探してみよう。',url:'https://www.city.himi.toyama.jp/gyosei/soshiki/norinchikusan/6/1/2177.html'},
-    {title:'海を体験する',fact:'氷見市漁業文化交流センター「ひみの海探検館」では、氷見の漁業や越中式定置網について学べるよ。',visit:'現地の展示や体験を見て、ゲームの網と比べてみよう。',url:'https://himigyogyou.com/'},
-    {title:'氷見の海と暮らし',fact:'氷見の持続可能な定置網漁業は、日本農業遺産に認定されているよ。海の仕事と地域の暮らしがつながっているんだね。',visit:'海だけでなく、魚を食べる文化やまちの景色にも目を向けよう。',url:'https://www.city.himi.toyama.jp/gyosei/soshiki/furubra/6/6949.html'},
-    {title:'ひみ寒ぶりの季節',fact:'「ひみ寒ぶり」には、その年の漁期や魚の基準があるよ。氷見市は漁獲情報を更新しているんだ。',visit:'冬に氷見を訪れるなら、出発前に市の最新情報を見てみよう。',url:'https://www.city.himi.toyama.jp/gyosei/soshiki/norinchikusan/6/1/15357.html'}
+  const memoTopics=[
+    ['網の入口','網の目は、魚を受けとめながら水を通す形。海の流れを想像してみよう。'],
+    ['二枚潮の曲がり','水の流れがちがう場所では、ごみの進む向きや速さも変わる。'],
+    ['枝分かれ岩礁','岩のまわりには流れの強い所と、かげになる所ができる。'],
+    ['うず潮棚','渦のような流れは、軽いごみを運ぶ向きを変えることがある。'],
+    ['沈み根の通り道','魚は岩や海藻をかくれ場所にする。ごみを見つけたら早く取りのぞこう。'],
+    ['海底回廊','海底の高低差は、魚やごみの通り道に影響する。'],
+    ['深みの門','深くなるにつれて光が弱くなり、水温などの環境も変わる。'],
+    ['最深部の網','海のごみを減らすことは、浅い海から深い海まで生きものを守ることにつながる。']
   ];
+  const seaStories=areaData.flatMap((area,areaIndex)=>memoTopics.map(([topic,fact],localStage)=>({areaIndex,localStage,title:`${area.name}：${topic}`,fact:`${area.memo} ${fact}`,visit:`この場所の海底や流れを想像しながら、氷見の展示で網と魚のことを探してみよう。`,url:'https://himigyogyou.com/'})));
 
   function resize(){
     const box=canvas.getBoundingClientRect();
@@ -345,9 +351,9 @@
     $('#auraBtn').disabled=!started||auraEnergy<=0;$('#auraBtn').classList.toggle('active',auraActive);$('#auraBtn').setAttribute('aria-pressed',String(auraActive));
   }
   const branchNames={sardine:['れんぞく型','つらぬき型'],mackerel:['ひろがり型','連射型'],tuna:['大物くだき型','高速型'],yellowtail:['網破り型','高速型']};
-  const waveTrash=[['空き缶・ペットボトル'],['空き瓶・プラスチックごみ'],['漁網・流木・ガラス'],['タイヤ・油ごみ・漁網'],['大型ごみ・中ボス']];
-  function nextTrash(){const i=Math.min(4,wave);return 'つぎの波：'+waveTrash[i][0]+(i===4?'　★中ボス！':'')}
-  function setupTerrain(i){const area=areaData[stage.areaIndex||0],type=area.terrain==='current'?'current':area.terrain==='cold'?'cold':area.terrain==='reef'?'reef':stage.localStage%2?'current':'kelp';stage.gimmick={type,x:230+(i*97)%500,y:145+(i*61)%245,r:64+(stage.localStage%3)*9}}
+  function waveTrashForStage(){const t=stage.threatLevel||0;return [['空き缶・ペットボトル'],[t+.9>=1.5?'漁網ごみ・ペットボトル':'空き瓶・プラスチックごみ'],[t+1.35>=5?'ガラス・漁網ごみ':t+1.35>=3?'漁網・流木':'袋ごみ・漁網ごみ'],[t+1.8>=9?'タイヤ・油ごみ・漁網':t+1.8>=7?'タイヤ・ガラス・漁網':t+1.8>=5?'流木・ガラス・漁網':'タイヤ・ガラス・漁網'],['大型ごみ・中ボス']]}
+  function nextTrash(){const i=Math.min(4,wave);return 'つぎの波：'+waveTrashForStage()[i][0]+(i===4?'　★中ボス！':'')}
+  function setupTerrain(i){const area=areaData[stage.areaIndex||0],type=area.terrain;stage.gimmick={type,x:230+(i*97)%500,y:145+(i*61)%245,r:64+(stage.localStage%3)*9}}
   function drawTerrain(){const g=stage.gimmick;if(!g)return;ctx.save();ctx.beginPath();ctx.arc(g.x,g.y,g.r,0,Math.PI*2);ctx.fillStyle=g.type==='current'?'#63dfff20':g.type==='cold'?'#b5dfff20':g.type==='reef'?'#e3a6ff20':'#59e3a520';ctx.fill();ctx.setLineDash([8,7]);ctx.lineWidth=3;ctx.strokeStyle=g.type==='current'?'#71e7ff99':g.type==='cold'?'#d7eeff99':g.type==='reef'?'#e7c3ff99':'#7bf0b899';ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#effff2';ctx.font='900 11px sans-serif';ctx.textAlign='center';ctx.fillText(g.type==='current'?'潮流：ごみが速くなる':g.type==='cold'?'冷水：ごみがゆっくり':g.type==='reef'?'岩礁：網を守る配置が重要':'海藻：ごみが遅くなる',g.x,g.y-g.r-8);ctx.restore()}
   function chooseEvolution(path){if(!activeTower||activeTower.evolution)return;activeTower.evolution=path;toast(path==='power'?'パワー型！攻撃力アップ・攻撃間隔長め':'連射型！攻撃間隔短縮・攻撃力ひかえめ');$('#towerDialog').close();activeTower=null}
   $('#evolutionPathA')?.addEventListener('click',()=>chooseEvolution('power'));$('#evolutionPathB')?.addEventListener('click',()=>chooseEvolution('swift'));
@@ -366,18 +372,19 @@
   function openSeaLore(focusIndex=stageIndex){
     let d=$('#seaLoreDialog');
     if(!d){d=document.createElement('dialog');d.id='seaLoreDialog';d.className='help-dialog';d.style.cssText='width:min(940px,94vw);max-height:90vh;overflow:auto;padding:24px;border-radius:24px;background:#0c3549;color:#ecfff8;border:2px solid #57a8b0;box-shadow:0 20px 80px #00131dcc;';
-      d.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><small style="letter-spacing:.2em;color:#8de8db;font-weight:900">HIMI SEA JOURNAL</small><h2 style="margin:5px 0 0">氷見の海図鑑</h2></div><button type="button" data-lore-close aria-label="閉じる" style="border:0;border-radius:50%;width:44px;height:44px;background:#1b5367;color:#fff;font-size:24px">×</button></div><p id="seaLoreProgress" style="color:#b8d7dc;margin:12px 0">クリアで氷見の海メモがひらくよ。</p><div id="seaLoreGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px;max-height:56vh;overflow:auto;padding:2px"></div><div style="margin-top:16px;padding:14px;border-radius:16px;background:#14465a"><b>氷見に来たら</b><p style="margin:6px 0 10px;color:#d0e8e8">ゲームに出てきた定置網や魚のことを、現地の展示で見つけてみよう。</p><a href="https://himigyogyou.com/" target="_blank" rel="noopener noreferrer" style="color:#8ce9dd;font-weight:900">氷見市漁業文化交流センター「ひみの海探検館」へ ↗</a><br><a href="https://www.city.himi.toyama.jp/section/museum/jousetu.html" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:8px;color:#8ce9dd;font-weight:900">氷見市立博物館の常設展示 ↗</a></div>';
+      d.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><small style="letter-spacing:.2em;color:#8de8db;font-weight:900">HIMI SEA JOURNAL</small><h2 style="margin:5px 0 0">氷見の海図鑑</h2></div><button type="button" data-lore-close aria-label="閉じる" style="border:0;border-radius:50%;width:44px;height:44px;background:#1b5367;color:#fff;font-size:24px">×</button></div><p id="seaLoreProgress" style="color:#b8d7dc;margin:12px 0">64の海メモを集めよう。</p><div id="seaLoreAreas" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:0 0 12px"></div><div id="seaLoreGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px;max-height:56vh;overflow:auto;padding:2px"></div><div style="margin-top:16px;padding:14px;border-radius:16px;background:#14465a"><b>氷見に来たら</b><p style="margin:6px 0 10px;color:#d0e8e8">ゲームに出てきた定置網や魚のことを、現地の展示で見つけてみよう。</p><a href="https://himigyogyou.com/" target="_blank" rel="noopener noreferrer" style="color:#8ce9dd;font-weight:900">氷見市漁業文化交流センター「ひみの海探検館」へ ↗</a><br><a href="https://www.city.himi.toyama.jp/section/museum/jousetu.html" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:8px;color:#8ce9dd;font-weight:900">氷見市立博物館の常設展示 ↗</a></div>';
       d.querySelector('[data-lore-close]').addEventListener('click',()=>d.close());document.body.append(d);
     }
-    const grid=d.querySelector('#seaLoreGrid');grid.replaceChildren();
-    seaStories.forEach((item,i)=>{const unlocked=seaLoreUnlocked.includes(i),card=document.createElement('article');card.dataset.stage=String(i);card.style.cssText='padding:14px;border:1px solid #326477;border-radius:16px;background:#082d40;';
-      const kicker=document.createElement('small');kicker.textContent='STAGE '+String(i+1).padStart(2,'0');kicker.style.cssText='color:#8de8db;font-weight:900;letter-spacing:.1em';
+    const selectedArea=Math.floor(Math.max(0,Math.min(63,focusIndex))/8),areaHost=d.querySelector('#seaLoreAreas'),grid=d.querySelector('#seaLoreGrid');areaHost.replaceChildren();grid.replaceChildren();
+    areaData.forEach((area,areaIndex)=>{const tab=document.createElement('button');tab.type='button';tab.textContent=`エリア${areaIndex+1}`;tab.setAttribute('aria-pressed',String(areaIndex===selectedArea));tab.style.cssText=`min-height:38px;border:1px solid ${areaIndex===selectedArea?'#ffd477':'#397687'};border-radius:10px;background:${areaIndex===selectedArea?'#1e5969':'#082d40'};color:#effff8;font-weight:900;font-size:11px;`;tab.addEventListener('click',()=>openSeaLore(areaIndex*8));areaHost.append(tab)});
+    seaStories.forEach((item,i)=>{if(item.areaIndex!==selectedArea)return;const unlocked=seaLoreUnlocked.includes(i),card=document.createElement('article');card.dataset.stage=String(i);card.style.cssText='padding:14px;border:1px solid #326477;border-radius:16px;background:#082d40;';
+      const kicker=document.createElement('small');kicker.textContent=`AREA ${String(item.areaIndex+1).padStart(2,'0')} ・ STAGE ${String(item.localStage+1).padStart(2,'0')}`;kicker.style.cssText='color:#8de8db;font-weight:900;letter-spacing:.1em';
       const title=document.createElement('h3');title.textContent=unlocked?item.title:'🔒 ステージクリアで発見';title.style.cssText='font-size:16px;margin:6px 0;color:#fff0cc';card.append(kicker,title);
       const fact=document.createElement('p');fact.textContent=unlocked?item.fact:'この海のひみつを見つけるには、ステージをクリアしよう。';fact.style.cssText='font-size:13px;line-height:1.65;margin:0 0 8px;color:#d2e7e8';card.append(fact);
-      if(unlocked){const visit=document.createElement('p');visit.textContent='現地ヒント：'+item.visit;visit.style.cssText='font-size:12px;line-height:1.55;color:#aed2d5;margin:0 0 10px';card.append(visit);const link=document.createElement('a');link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='氷見市の案内を読む ↗';link.style.cssText='color:#83e5d7;font-size:12px;font-weight:900';card.append(link);const stamp=document.createElement('button');stamp.type='button';stamp.textContent=seaVisitStamps.includes(i)?'旅スタンプ済み':'現地で見つけた！';stamp.disabled=seaVisitStamps.includes(i);stamp.style.cssText='display:block;margin-top:10px;width:100%;padding:10px;border:1px solid #49818b;border-radius:12px;background:#16485a;color:#fff;font-weight:900';stamp.addEventListener('click',()=>{if(!seaVisitStamps.includes(i)){seaVisitStamps.push(i);localStorage.setItem('iwashinDefenseSeaStamps',JSON.stringify(seaVisitStamps));stamp.textContent='旅スタンプ済み';stamp.disabled=true;d.querySelector('#seaLoreProgress').textContent=seaLoreUnlocked.length+' / 10 の海メモ・旅スタンプ '+seaVisitStamps.length+' / 10'}});card.append(stamp)}
+      if(unlocked){const visit=document.createElement('p');visit.textContent='現地ヒント：'+item.visit;visit.style.cssText='font-size:12px;line-height:1.55;color:#aed2d5;margin:0 0 10px';card.append(visit);const link=document.createElement('a');link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='氷見市の案内を読む ↗';link.style.cssText='color:#83e5d7;font-size:12px;font-weight:900';card.append(link);const stamp=document.createElement('button');stamp.type='button';stamp.textContent=seaVisitStamps.includes(i)?'旅スタンプ済み':'現地で見つけた！';stamp.disabled=seaVisitStamps.includes(i);stamp.style.cssText='display:block;margin-top:10px;width:100%;padding:10px;border:1px solid #49818b;border-radius:12px;background:#16485a;color:#fff;font-weight:900';stamp.addEventListener('click',()=>{if(!seaVisitStamps.includes(i)){seaVisitStamps.push(i);localStorage.setItem('iwashinDefenseSeaStamps',JSON.stringify(seaVisitStamps));stamp.textContent='旅スタンプ済み';stamp.disabled=true;d.querySelector('#seaLoreProgress').textContent=seaLoreUnlocked.length+' / 64 の海メモを発見・旅スタンプ '+seaVisitStamps.length+' / 64'}});card.append(stamp)}
       grid.append(card);
     });
-    d.querySelector('#seaLoreProgress').textContent=seaLoreUnlocked.length+' / 10 の海メモを発見・旅スタンプ '+seaVisitStamps.length+' / 10';d.showModal();grid.querySelector('[data-stage="'+focusIndex+'"]')?.scrollIntoView({block:'center'});
+    d.querySelector('#seaLoreProgress').textContent=seaLoreUnlocked.length+' / 64 の海メモを発見・旅スタンプ '+seaVisitStamps.length+' / 64';if(!d.open)d.showModal();grid.querySelector('[data-stage="'+focusIndex+'"]')?.scrollIntoView({block:'center'});
   }
   function openWaveChoices(){
     let d=$('#waveChoiceDialog');if(!d){d=document.createElement('dialog');d.id='waveChoiceDialog';d.className='help-dialog';d.style.cssText='width:min(720px,94vw);padding:22px;border-radius:24px;background:#0c3549;color:#ecfff8;border:2px solid #63c9c6;box-shadow:0 20px 80px #00131dcc;';d.innerHTML='<small style="letter-spacing:.2em;color:#8de8db;font-weight:900">WAVE CLEAR</small><h2 style="margin:6px 0">つぎの波にそなえよう</h2><p style="margin:0 0 14px;color:#c2e0e3">作戦をひとつ選んでね。選ばなくても6秒後に自動で進むよ。</p><div id="waveChoiceCards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px"></div>';document.body.append(d)}
@@ -389,10 +396,10 @@
     const note=$('#stageDialogNote');let modeBar=$('#modeBar');
     if(!modeBar){modeBar=document.createElement('div');modeBar.id='modeBar';modeBar.style.cssText='display:flex;gap:10px;margin:14px 0 18px;';note.after(modeBar)}
     modeBar.innerHTML='';
-    let loreButton=$('#seaLoreButton');if(!loreButton){loreButton=document.createElement('button');loreButton.id='seaLoreButton';loreButton.type='button';loreButton.style.cssText='width:100%;min-height:44px;margin:-4px 0 14px;border:1px solid #397a89;border-radius:13px;background:#123e51;color:#d9fff5;font-weight:900';loreButton.addEventListener('click',()=>openSeaLore())}modeBar.after(loreButton);loreButton.textContent=`氷見の海図鑑 ${seaLoreUnlocked.length}/10　旅スタンプ ${seaVisitStamps.length}/10`;
+    let loreButton=$('#seaLoreButton');if(!loreButton){loreButton=document.createElement('button');loreButton.id='seaLoreButton';loreButton.type='button';loreButton.style.cssText='width:100%;min-height:44px;margin:10px 0 2px;border:1px solid #397a89;border-radius:13px;background:#123e51;color:#d9fff5;font-weight:900';loreButton.addEventListener('click',()=>openSeaLore())}loreButton.textContent=`氷見の海図鑑 ${seaLoreUnlocked.length}/64　旅スタンプ ${seaVisitStamps.length}/64`;
     [['ノーマル',false],['ハード'+(hardUnlocked?'':' 🔒'),true]].forEach(([label,isHard])=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=isHard&&!hardUnlocked;b.setAttribute('aria-pressed',String(pendingHard===isHard));b.style.cssText=`flex:1;min-height:48px;border-radius:14px;border:1px solid ${pendingHard===isHard?'#7de6d6':'#31536a'};background:${pendingHard===isHard?'linear-gradient(120deg,#75dfd0,#53c5d5)':'#0b2e40'};color:${pendingHard===isHard?'#073446':'#d7edf0'};font-weight:900;opacity:${b.disabled ? .62 : 1};`;b.addEventListener('click',()=>{if(isHard&&!hardUnlocked)return;pendingHard=isHard;renderStageGrid()});modeBar.append(b)});
     let areaGrid=$('#stageAreaGrid');
-    if(!areaGrid){areaGrid=document.createElement('div');areaGrid.id='stageAreaGrid';areaGrid.style.cssText='display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:10px 0 12px';loreButton.after(areaGrid)}
+    if(!areaGrid){areaGrid=document.createElement('div');areaGrid.id='stageAreaGrid';areaGrid.style.cssText='display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:10px 0 12px'}
     areaGrid.replaceChildren();
     areaData.forEach((area,areaIndex)=>{
       const first=areaIndex*8,open=first<unlockedStage,b=document.createElement('button');b.type='button';b.disabled=!open;b.setAttribute('aria-pressed',String(Math.floor(pendingStage/8)===areaIndex));
@@ -405,11 +412,12 @@
     stageMaps.forEach((item,i)=>{
       if(item.areaIndex!==selectedArea)return;
       const unlocked=i<unlockedStage,record=stageStars[(pendingHard?'hard':'normal')+i]||0,button=document.createElement('button');button.type='button';button.className='stage-option';button.disabled=!unlocked;button.classList.toggle('selected',i===pendingStage);
-      button.innerHTML=`<b>エリア ${item.areaNumber}・STAGE ${item.localStage+1}</b><span>${unlocked?item.name:'🔒 クリアで解放'}</span><small>${unlocked?`むずかしさ ${'★'.repeat(Math.min(5,1+Math.floor(i/2)))}${pendingHard?' ＋＋':''}${record?'　ベスト '+'★'.repeat(record):''}`:'未解放'}</small>`;
+      button.innerHTML=`<b>エリア ${item.areaNumber}・STAGE ${item.localStage+1}</b><span>${unlocked?item.name:'🔒 クリアで解放'}</span><small>${unlocked?`むずかしさ ${'★'.repeat(item.stars)}${pendingHard?' ＋＋':''}${record?'　ベスト '+'★'.repeat(record):''}`:'未解放'}</small>`;
       button.addEventListener('click',()=>{if(!unlocked)return;pendingStage=i;renderStageGrid()});grid.append(button);
     });
     $('#stagePlayBtn').disabled=pendingStage>=unlockedStage;$('#stagePlayBtn').textContent=pendingHard?'ハードでこのステージへ':'このステージへ';
-    note.textContent='全8エリア・64ステージから選べるよ。クリア状況は★で表示されるよ。';
+    const stagePlay=$('#stagePlayBtn'),back=$('#stageBackBtn');modeBar.after(stagePlay);stagePlay.after(areaGrid);grid.after(loreButton);loreButton.after(back);
+    note.textContent='全8エリア・64ステージを選べるよ。★は網の形・潮流・ごみの波から算出。';
   }
   function openStageDialog(){pendingStage=stageIndex;pendingHard=hardMode;renderStageGrid();$('#stageDialog').showModal()}
   function enterStage(index){
@@ -429,7 +437,7 @@
     if(!started){openStageDialog();return}
     if(waveLive||wave>=5)return;
     if(wave>0&&!waveChoiceTaken)chooseWaveCard(0);const choiceDialog=$('#waveChoiceDialog');if(choiceDialog?.open)choiceDialog.close();
-    waveStartTimer=0;wave++;waveLive=true;waveDone=false;spawnLeft=Math.ceil((6+wave*2+stage.difficulty*1.5)*(hardMode?1.38:1));spawnTimer=.15;if(wave===5){newEnemy(true);if(hardMode)newEnemy(true)}$('#missionText').textContent=`STAGE ${stageIndex+1}${hardMode?' HARD':''}・ウェーブ ${wave}：${hardMode?'二つのルートから':'あと'} ${hardMode?'ごみがせまる！':`あと ${spawnLeft}このごみに注意！`}`;updateHUD();toast(hardMode?`ハード波 ${wave}！複数ルートを警戒！`:`ウェーブ ${wave} がきたよ！`);sfx(540,.16)
+    waveStartTimer=0;wave++;waveLive=true;waveDone=false;spawnLeft=Math.ceil((6+wave*2+stage.difficulty*1.5)*(hardMode?1.38:1));spawnTimer=.15;if(wave===5){newEnemy(true);if(hardMode)newEnemy(true)}$('#missionText').textContent=`エリア${stage.areaNumber}・STAGE ${stage.localStage+1}${hardMode?' HARD':''}・ウェーブ ${wave}：${hardMode?'二つのルートから':'あと'} ${hardMode?'ごみがせまる！':`あと ${spawnLeft}このごみに注意！`}`;updateHUD();toast(hardMode?`ハード波 ${wave}！複数ルートを警戒！`:`ウェーブ ${wave} がきたよ！`);sfx(540,.16)
   }
   function enterPreparation(){
     if(started)return;
@@ -442,7 +450,7 @@
     updateHUD();draw()
   }
   function newEnemy(isBoss=false){
-    const types=['can','bottle','bag'];if(hardMode||stageIndex>=1)types.push('net');if(hardMode||stageIndex>=2)types.push('driftwood');if(hardMode||stageIndex>=4)types.push('glass');if(hardMode||stageIndex>=6)types.push('tire');if(hardMode||stageIndex>=8)types.push('oil');const kind=isBoss?'boss':types[Math.floor(Math.random()*types.length)];
+    const threat=(stage.threatLevel||0)+wave*.45,types=['can','bottle','bag'];if(hardMode||threat>=1.5)types.push('net');if(hardMode||threat>=3)types.push('driftwood');if(hardMode||threat>=5)types.push('glass');if(hardMode||threat>=7)types.push('tire');if(hardMode||threat>=9)types.push('oil');const kind=isBoss?'boss':types[Math.floor(Math.random()*types.length)];
     const baseHp=kind==='boss'?46+stage.difficulty*15:kind==='oil'?7+wave*1.1:kind==='tire'?6+wave*.8:kind==='glass'?4+wave*.65:kind==='driftwood'?4+wave:kind==='net'?3+wave*.5:kind==='bottle'?2+wave*.4:1.5+wave*.3;const hpv=baseHp*(1+stage.difficulty*.045)*(hardMode?1.85:1);
     const routeIndex=hardMode?Math.floor(Math.random()*routes.length):0,path=routes[routeIndex]||route;
     enemies.push({kind,x:path[0].x,y:path[0].y,p:0,routeIndex,hp:hpv,maxHp:hpv,speed:(isBoss?22+stage.difficulty*2.5:((kind==='bag'?45:kind==='net'?35:kind==='driftwood'?29:kind==='tire'?27:kind==='oil'?24:kind==='glass'?37:38)+wave*2)*(1+stage.difficulty*.018))*(hardMode?1.16:1),wobble:Math.random()*6,hit:0,slowTimer:wave===nextWaveSlowAt?6:0,slowFactor:wave===nextWaveSlowAt ? .62 : 1,freezeTimer:0,shell:kind==='bottle',windupTimer:0,windupDone:false});if(!isBoss&&bonusCoins.length<2&&Math.random()<.14)bonusCoins.push({p:0,routeIndex,life:25,value:20+Math.floor(Math.random()*21),phase:Math.random()*6})
@@ -488,7 +496,7 @@
       if(auraWorking){auraEnergy=Math.max(0,auraEnergy-auraDrain*dt);if(auraEnergy===0){auraActive=false;toast('元気を使い切ったよ。休むと回復するよ！')}}
       else if(!auraActive||!waveLive)auraEnergy=Math.min(100,auraEnergy+auraRecover*dt);
       if(waveLive){for(const coin of bonusCoins){coin.p+=dt*.045;coin.life-=dt}bonusCoins=bonusCoins.filter(c=>c.life>0&&c.p<1);spawnTimer-=dt;if(spawnLeft>0&&spawnTimer<=0){newEnemy();spawnLeft--;spawnTimer=Math.max(.32,(1.15-wave*.08)*(hardMode?.72:1))}
-        for(const e of [...enemies]){e.wobble+=dt*4;e.slowTimer=Math.max(0,(e.slowTimer||0)-dt);e.freezeTimer=Math.max(0,(e.freezeTimer||0)-dt);let windup=e.windupTimer>0;if(e.kind==='boss'&&!e.windupDone&&e.p>=.46){e.windupDone=true;e.windupTimer=1.5;windup=true;addPop(e.x,e.y,'#ffad69',18);toast('中ボスが大波をためている！今が攻撃チャンス！')}if(windup)e.windupTimer=Math.max(0,e.windupTimer-dt);else e.p+=e.speed*dt/1030*(e.freezeTimer>0?0:e.slowTimer>0?e.slowFactor:1)*(stage.gimmick&&Math.hypot(e.x-stage.gimmick.x,e.y-stage.gimmick.y)<stage.gimmick.r?(stage.gimmick.type==='kelp'?.62:1.42):1);const p=routePoint(e.p,routes[e.routeIndex]||route);e.x=p.x;e.y=p.y;if(e.p>=1)leak(e)}
+        for(const e of [...enemies]){e.wobble+=dt*4;e.slowTimer=Math.max(0,(e.slowTimer||0)-dt);e.freezeTimer=Math.max(0,(e.freezeTimer||0)-dt);let windup=e.windupTimer>0;if(e.kind==='boss'&&!e.windupDone&&e.p>=.46){e.windupDone=true;e.windupTimer=1.5;windup=true;addPop(e.x,e.y,'#ffad69',18);toast('中ボスが大波をためている！今が攻撃チャンス！')}if(windup)e.windupTimer=Math.max(0,e.windupTimer-dt);else e.p+=e.speed*dt/1030*(e.freezeTimer>0?0:e.slowTimer>0?e.slowFactor:1)*(stage.gimmick&&Math.hypot(e.x-stage.gimmick.x,e.y-stage.gimmick.y)<stage.gimmick.r?(stage.gimmick.type==='kelp'?.62:stage.gimmick.type==='cold'?.82:stage.gimmick.type==='reef'?.9:1.42):1);const p=routePoint(e.p,routes[e.routeIndex]||route);e.x=p.x;e.y=p.y;if(e.p>=1)leak(e)}
         for(const t of towers){if(t.kind==='jelly'){const range=kindData.jelly.range+(t.level-1)*12;for(const e of enemies){if(Math.hypot(e.x-t.x,e.y-t.y)<range){e.slowTimer=.16;e.slowFactor=.65}}}else if(t.kind==='squid'){t.cooldown-=dt;if(t.cooldown<=0){let hit=0;for(const e of enemies){if(Math.hypot(e.x-t.x,e.y-t.y)<kindData.squid.range+(t.level-1)*12){e.slowTimer=1.6+(t.level-1)*.2;e.slowFactor=.45;hit++;addPop(e.x,e.y,'#b9f7ff',3)}}t.cooldown=kindData.squid.rate;if(hit)toast('イカの墨！敵の群れがスローダウン！')}}else if(t.kind==='octopus'){t.cooldown-=dt;if(t.cooldown<=0){const target=enemies.filter(e=>Math.hypot(e.x-t.x,e.y-t.y)<kindData.octopus.range+(t.level-1)*12).sort((a,b)=>b.p-a.p)[0];t.cooldown=kindData.octopus.rate;if(target){target.freezeTimer=1.1+(t.level-1)*.15;addPop(target.x,target.y,'#ff9eaf',12);toast('タコの足！敵を足止め！')}}}}for(const t of towers){const d=kindData[t.kind];if(d.support)continue;t.cooldown-=dt;const range=d.range*(t.evolution==='power'?.94:t.evolution==='swift'?1.08:1)*(inIwashinAura(t)?1.12:1);if(t.cooldown<=0){let target=null,most=-1;for(const e of enemies){const dist=Math.hypot(e.x-t.x,e.y-t.y);if(dist<range&&e.p>most){most=e.p;target=e}}if(target)fireTower(t,target)}}
         for(const s of [...shots]){s.life-=dt;if(s.life<=0){if(s.enemy&&enemies.includes(s.enemy)){let hitDamage=s.damage;if(s.enemy.kind==='bottle'&&s.enemy.shell){s.enemy.shell=false;hitDamage*=.45;addPop(s.tx,s.ty,'#eaffc9',10);toast('ペットボトルのかたい殻！次の攻撃から弱くなるよ')}if(s.enemy.kind==='tire')hitDamage*=.72;s.enemy.hp-=hitDamage;s.enemy.hit=.12;if(s.enemy.hp<=0)defeat(s.enemy);if(s.kind==='mackerel'){addPop(s.tx,s.ty,'#71f1cd',8);for(const e of [...enemies])if(e!==s.enemy&&Math.hypot(e.x-s.tx,e.y-s.ty)<48){e.hp-=1.2;if(e.hp<=0)defeat(e)}}else if(s.kind==='tuna')addPop(s.tx,s.ty,'#fb6c9a',16);else if(s.kind==='yellowtail')addPop(s.tx,s.ty,'#ffad69',11)}shots.splice(shots.indexOf(s),1)}}
         if(spawnLeft===0&&enemies.length===0)finishWave();
