@@ -143,3 +143,31 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offse
 @media (max-width: 760px) {
   .scene-wrap { width: 100%; height: auto; min-height: 0; }
 }
+
+
+/* 2026 art pass: richer underwater depth and clearer, tactile team icons */
+.scene-wrap{border-color:#b6fff06a;box-shadow:0 18px 44px #00131d78,inset 0 0 0 1px #ffffff17;background:#0b5870}
+.scene-wrap:after{box-shadow:inset 0 0 0 1px #ffffff20,inset 0 -72px 82px #06293b52}
+.side-panel{background:linear-gradient(155deg,#10465b,#082b40 70%);border-color:#9be9df32}
+.fish-card{background:linear-gradient(135deg,#0b3044,#09283a);border-color:#a6e5e01f;box-shadow:inset 0 1px #ffffff08,0 4px 12px #00152125}
+.fish-card.selected{background:linear-gradient(110deg,#1b6570,#0c3b50);border-color:#94f4e4;box-shadow:inset 4px 0 #83f1dc,0 0 18px #5ee2df1a}
+.fish-avatar{overflow:visible;isolation:isolate;border:2px solid #d4fff0;box-shadow:inset 0 2px 5px #ffffff9c,inset 0 -5px 8px #126b8760,0 3px 5px #001b2b88;filter:drop-shadow(0 2px 3px #00131e55)}
+.fish-avatar:before{filter:drop-shadow(0 1px 1px #0a3d50);border-right-color:#4cbdd0}
+.fish-avatar:after{filter:drop-shadow(0 1px 1px #0a3d50)}
+.fish-avatar .fish-eye{box-shadow:0 0 0 2px #ffffffa8,0 1px 2px #001a2a}
+.mackerel-avatar{background:repeating-linear-gradient(162deg,#d9f5df 0 4px,#4bb5c4 4px 8px);border-color:#e2fff1}
+.tuna-avatar{width:43px;height:32px;background:linear-gradient(165deg,#4382aa 0 38%,#a3d4dd 40%,#f5f1d6 70%,#83bcc5);border-color:#d8f4e8}
+.tuna-avatar:before{border-right-color:#427e9e}
+.yellowtail-avatar{background:linear-gradient(165deg,#40aea7 0 43%,#d5f0da 45%,#fff2d6 72%,#89c8bd);border-color:#ffdb9a}
+.jelly-avatar,.squid-avatar,.octopus-avatar{font-size:0;color:transparent;text-shadow:none;overflow:visible;border:1px solid #f5ffff;box-shadow:inset 0 2px 5px #fff8,0 3px 5px #001b2b88}
+.jelly-avatar{border-radius:55% 55% 42% 42%;background:radial-gradient(ellipse at 35% 22%,#f6eaff,#c5aaff 32%,#8d75db 72%,#5b59ac);border-color:#f0e4ff}
+.jelly-avatar:before{left:2px;top:-4px;width:34px;height:18px;border:1px solid #fff9;border-radius:55% 55% 36% 36%;background:radial-gradient(ellipse at 35% 25%,#fff,#d2bdff 45%,#8e78dc);border-right:1px solid #fff9}
+.jelly-avatar:after{left:6px;bottom:-6px;width:25px;height:10px;border:0;border-radius:0;background:repeating-linear-gradient(90deg,transparent 0 4px,#e9dcff 4px 6px,transparent 6px 9px);border-top:0;clip-path:polygon(0 0,100% 0,86% 100%,73% 18%,60% 100%,48% 15%,34% 100%,20% 15%,9% 100%)}
+.squid-avatar{border-radius:52% 52% 45% 45%;background:radial-gradient(ellipse at 35% 20%,#e9ffff,#66dce9 38%,#3188b2);clip-path:polygon(50% 0,88% 28%,83% 70%,69% 80%,63% 100%,50% 82%,37% 100%,30% 80%,17% 70%,12% 28%)}
+.squid-avatar:before{display:none}.squid-avatar:after{left:4px;bottom:-6px;width:29px;height:10px;border:0;background:repeating-linear-gradient(90deg,#b8f9f5 0 2px,transparent 2px 6px);clip-path:polygon(0 0,100% 0,90% 100%,76% 0,64% 100%,51% 0,38% 100%,25% 0,13% 100%)}
+.octopus-avatar{border-radius:52% 52% 45% 45%;background:radial-gradient(ellipse at 35% 20%,#ffded7,#ff9caf 42%,#cf5c81);clip-path:polygon(50% 0,86% 14%,100% 52%,80% 62%,77% 100%,62% 73%,50% 100%,38% 73%,23% 100%,20% 62%,0 52%,14% 14%)}
+.octopus-avatar:before{display:none}.octopus-avatar:after{left:1px;bottom:-7px;width:36px;height:12px;border:0;background:radial-gradient(circle,#fff1e8 0 1.5px,transparent 2px) 0 0/7px 6px;clip-path:polygon(0 0,100% 0,92% 100%,79% 10%,67% 100%,53% 9%,40% 100%,27% 10%,13% 100%)}
+.status-chip{background:linear-gradient(120deg,#0c3e52,#0a3044);border-color:#b9f5ec2a;box-shadow:inset 0 1px #ffffff09}
+.upgrade-btn{background:linear-gradient(115deg,#10475a,#0a3044);border-color:#b9f5ec28;box-shadow:inset 0 1px #ffffff09}
+.brand-mark{box-shadow:0 0 0 2px #b5fff136,0 5px 16px #00131d65}
+
